@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>中国建筑运行碳排放看板（示例）</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>中国建筑运行碳排放看板</h1>
+        <p class="subtitle">基于公开数据结构的示例项目 · 工程数据可视化作品</p>
+      </div>
+      <span class="badge">示例数据 · 数值为演示用</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card filters">
+      <div class="filter-group">
+        <label for="yearSel">年份</label>
+        <select id="yearSel"></select>
+      </div>
+      <div class="filter-group">
+        <label for="provSel">省份</label>
+        <select id="provSel">
+          <option value="ALL">全部省份</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="topN">展示</label>
+        <select id="topN">
+          <option value="15">Top 15</option>
+          <option value="31">全部 31 省</option>
+        </select>
+      </div>
+      <button id="resetBtn" type="button">重置</button>
+      <div class="summary" id="summary"></div>
+    </section>
+
+    <section class="grid">
+      <div class="card chart-card wide">
+        <h2 id="barTitle">各省建筑运行碳排放</h2>
+        <div id="barChart" class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <h2 id="donutTitle">终端用途构成</h2>
+        <div id="donutChart" class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <h2 id="lineTitle">排放趋势</h2>
+        <div id="lineChart" class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <h2 id="scatterTitle">建筑面积 vs 碳排放</h2>
+        <div id="scatterChart" class="chart"></div>
+      </div>
+    </section>
+
+    <section class="card findings">
+      <h2>从数据里能读出什么</h2>
+      <ul id="findingsList"></ul>
+      <p class="tip">提示：以上结论由页面根据当前筛选自动计算，换真实数据后同样适用。</p>
+    </section>
+
+    <section class="card notes">
+      <h2>数据与使用说明</h2>
+      <ul>
+        <li>当前数据为<b>示例数据</b>：结构参考《中国建筑能耗与碳排放研究报告》及地方政府公共数据开放平台，数值仅用于演示分析流程，不代表真实统计结果。</li>
+        <li>换成真实数据只需 3 步：下载真实 CSV → 运行 <code>python scripts/csv_to_js.py 数据.csv &gt; real_data.js</code> → 刷新页面。详见 <a href="README.md">README.md</a>。</li>
+        <li>技术栈：纯前端 HTML/CSS/JS + ECharts（CDN），双击 index.html 即可运行，也可用 GitHub Pages 免费部署。</li>
+        <li>真实数据源入口：中国建筑能耗与碳排放数据库（cbeed.cn）、山东/成都/辽宁公共数据开放平台、Nature《中国城市级建筑运行碳排放数据集 2015–2020》。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>工程数据可视化作品 · 2026-08-12 · 数据可视化 · 面试作品集</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <script src="real_data.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
