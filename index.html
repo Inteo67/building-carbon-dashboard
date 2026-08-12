@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>中国建筑运行碳排放看板（示例）</title>
+  <title>中国城市燃气与供热看板（真实数据）</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,10 +11,10 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1>中国建筑运行碳排放看板</h1>
-        <p class="subtitle">基于公开数据结构的示例项目 · 工程数据可视化作品</p>
+        <h1>中国城市燃气与供热看板</h1>
+        <p class="subtitle">住建部《城市建设统计年鉴》2017–2020 · 工程数据可视化作品</p>
       </div>
-      <span class="badge">示例数据 · 数值为演示用</span>
+      <span class="badge">真实数据 · 住建部年鉴</span>
     </div>
   </header>
 
@@ -43,19 +43,19 @@
 
     <section class="grid">
       <div class="card chart-card wide">
-        <h2 id="barTitle">各省建筑运行碳排放</h2>
+        <h2 id="barTitle">各省城市天然气供气量</h2>
         <div id="barChart" class="chart"></div>
       </div>
       <div class="card chart-card">
-        <h2 id="donutTitle">终端用途构成</h2>
+        <h2 id="donutTitle">燃气用气户数构成</h2>
         <div id="donutChart" class="chart"></div>
       </div>
       <div class="card chart-card">
-        <h2 id="lineTitle">排放趋势</h2>
+        <h2 id="lineTitle">全国城市天然气供气量趋势</h2>
         <div id="lineChart" class="chart"></div>
       </div>
       <div class="card chart-card">
-        <h2 id="scatterTitle">建筑面积 vs 碳排放</h2>
+        <h2 id="scatterTitle">建成区面积 vs 天然气供气量</h2>
         <div id="scatterChart" class="chart"></div>
       </div>
     </section>
@@ -63,21 +63,21 @@
     <section class="card findings">
       <h2>从数据里能读出什么</h2>
       <ul id="findingsList"></ul>
-      <p class="tip">提示：以上结论由页面根据当前筛选自动计算，换真实数据后同样适用。</p>
+      <p class="tip">提示：以上结论由页面根据当前筛选的真实数据自动计算。</p>
     </section>
 
     <section class="card notes">
       <h2>数据与使用说明</h2>
       <ul>
-        <li>当前数据为<b>示例数据</b>：结构参考《中国建筑能耗与碳排放研究报告》及地方政府公共数据开放平台，数值仅用于演示分析流程，不代表真实统计结果。</li>
-        <li>换成真实数据只需 3 步：下载真实 CSV → 运行 <code>python scripts/csv_to_js.py 数据.csv &gt; real_data.js</code> → 刷新页面。详见 <a href="README.md">README.md</a>。</li>
-        <li>技术栈：纯前端 HTML/CSS/JS + ECharts（CDN），双击 index.html 即可运行，也可用 GitHub Pages 免费部署。</li>
-        <li>真实数据源入口：中国建筑能耗与碳排放数据库（cbeed.cn）、山东/成都/辽宁公共数据开放平台、Nature《中国城市级建筑运行碳排放数据集 2015–2020》。</li>
+        <li><b>数据来源</b>：住建部《城市建设统计年鉴》7-2-1（天然气）、7-3-1（液化石油气）、7-1-1（人工煤气）、8-1（集中供热）、2-1（人口和建设用地），均为"按省分列"表，2017–2020。</li>
+        <li><b>口径说明</b>：2015/2016 年鉴该系列表为"分组资料"（按城市级别），无分省口径，故看板采用 2017 年起；"供气总量"为城市管道天然气供应量（含工商业）；2019 年广东数据为年鉴原表数值（含当年口径调整）。</li>
+        <li><b>重新生成数据</b>：下载年鉴 Excel 到 data_raw/ 后运行 <code>python scripts/build_real_data.py</code>，自动生成 real_data.js。</li>
+        <li>技术栈：纯前端 HTML/CSS/JS + ECharts（CDN），双击 index.html 即可运行，GitHub Pages 免费部署。</li>
       </ul>
     </section>
   </main>
 
-  <footer>工程数据可视化作品 · 2026-08-12 · 数据可视化 · 面试作品集</footer>
+  <footer>工程数据可视化作品 · 数据来源：住建部《城市建设统计年鉴》 · 面试作品集</footer>
 
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
   <script src="real_data.js"></script>

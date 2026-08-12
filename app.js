@@ -1,13 +1,19 @@
-/* app.js —— 看板交互逻辑（纯前端，ECharts） */
+/* app.js —— 看板交互逻辑（纯前端，ECharts）
+ * 数据：住建部《城市建设统计年鉴》2017-2020（real_data.js，真实数据）
+ */
 (function () {
   "use strict";
 
   if (typeof echarts === "undefined" || typeof SERIES === "undefined") {
-    document.getElementById("summary").textContent = "加载失败：请检查网络（ECharts CDN）或 data.js 是否存在。";
+    document.getElementById("summary").textContent = "加载失败：请检查网络（ECharts CDN）或数据文件。";
     return;
   }
 
-  const state = { year: 2020, province: "ALL", topN: 15 };
+  const YEARS = [...new Set(SERIES.map(r => r.year))].sort((a, b) => a - b);
+  const MIN_YEAR = YEARS[0];
+  const MAX_YEAR = YEARS[YEARS.length - 1];
+
+  const state = { year: MAX_YEAR, province: "ALL", topN: 15 };
 
   const yearSel = document.getElementById("yearSel");
   const provSel = document.getElementById("provSel");
@@ -35,12 +41,10 @@
     "西南": "#19b3a6"
   };
 
-  const CATEGORIES = [
-    { key: "heating", name: "供暖", color: "#d64545" },
-    { key: "cooling", name: "制冷", color: "#3b82c4" },
-    { key: "lighting", name: "照明", color: "#f5c542" },
-    { key: "cookingWater", name: "炊事及热水", color: "#19b3a6" },
-    { key: "appliance", name: "家电及其他", color: "#8e6bb8" }
+  const GAS_TYPES = [
+    { key: "gas_hh", name: "天然气", color: "#1b9e93" },
+    { key: "lpg_hh", name: "液化石油气", color: "#f59f2e" },
+    { key: "coal_hh", name: "人工煤气", color: "#8e6bb8" }
   ];
 
   /* 初始化筛选器 */
@@ -49,16 +53,23 @@
   PROVINCES.forEach(p => provSel.add(new Option(p, p)));
 
   const rowsOf = y => SERIES.filter(r => r.year === y);
-  const totalCarbon = rows => rows.reduce((s, r) => s + r.carbon, 0);
+  const sum = (rows, key) => rows.reduce((s, r) => s + (r[key] || 0), 0);
 
-  function fmtWan(v) {
-    if (v === null || v === undefined) return "-";
-    return v >= 10000 ? (v / 10000).toFixed(2) + " 亿吨" : Math.round(v) + " 万吨";
+  function fmtGas(v) {
+    return v >= 10000 ? (v / 10000).toFixed(2) + " 亿m³" : Math.round(v) + " 万m³";
   }
 
-  /* 柱状图：各省排放对比，点击柱子选中省份 */
+  function fmtHh(v) {
+    return v >= 10000 ? (v / 10000).toFixed(1) + " 万户" : Math.round(v) + " 户";
+  }
+
+  function fmtArea(v) {
+    return v >= 10000 ? (v / 10000).toFixed(1) + " 亿m²" : Math.round(v) + " 万m²";
+  }
+
+  /* 柱状图：各省天然气供气量，点击柱子选中省份 */
   function renderBar() {
-    let rows = rowsOf(state.year).slice().sort((a, b) => b.carbon - a.carbon);
+    let rows = rowsOf(state.year).slice().sort((a, b) => b.gas_volume - a.gas_volume);
     if (state.topN < rows.length) rows = rows.slice(0, state.topN);
 
     charts.bar.setOption({
@@ -67,7 +78,7 @@
         axisPointer: { type: "shadow" },
         formatter: ps => {
           const p = ps[0];
-          return p.name + "<br/>碳排放：" + fmtWan(p.value);
+          return p.name + "<br/>天然气供气量：" + fmtGas(p.value);
         }
       },
       grid: { left: 10, right: 30, top: 20, bottom: state.topN > 15 ? 80 : 40, containLabel: true },
@@ -76,12 +87,12 @@
         data: rows.map(r => r.province),
         axisLabel: { rotate: state.topN > 15 ? 45 : 0, fontSize: 11 }
       },
-      yAxis: { type: "value", name: "万吨 CO₂", nameTextStyle: { color: "#5b6b7c" } },
+      yAxis: { type: "value", name: "万m³", nameTextStyle: { color: "#5b6b7c" } },
       series: [{
         type: "bar",
         barMaxWidth: 26,
         data: rows.map(r => ({
-          value: r.carbon,
+          value: r.gas_volume,
           itemStyle: {
             color: r.province === state.province ? "#1b9e93" : "#4c7ba6",
             borderRadius: [4, 4, 0, 0]
@@ -98,24 +109,24 @@
     });
   }
 
-  /* 环形图：终端用途构成 */
+  /* 环形图：三类燃气用气户数构成 */
   function donutData() {
     const rows = rowsOf(state.year);
     if (state.province === "ALL") {
-      const w = { heating: 0, cooling: 0, lighting: 0, cookingWater: 0, appliance: 0 };
-      rows.forEach(r => {
-        CATEGORIES.forEach(c => { w[c.key] += r.shares[c.key] * r.carbon; });
-      });
-      const total = totalCarbon(rows) || 1;
-      return CATEGORIES.map(c => ({ name: c.name, value: +(w[c.key] / total).toFixed(1), color: c.color }));
+      return GAS_TYPES.map(t => ({ name: t.name, value: sum(rows, t.key), color: t.color }));
     }
     const r = rows.find(x => x.province === state.province);
-    return CATEGORIES.map(c => ({ name: c.name, value: r.shares[c.key], color: c.color }));
+    return GAS_TYPES.map(t => ({ name: t.name, value: r[t.key] || 0, color: t.color }));
   }
 
   function renderDonut() {
+    const data = donutData();
+    const total = data.reduce((s, d) => s + d.value, 0) || 1;
     charts.donut.setOption({
-      tooltip: { trigger: "item", formatter: "{b}<br/>{c}%" },
+      tooltip: {
+        trigger: "item",
+        formatter: p => p.name + "<br/>" + fmtHh(p.value) + "（" + ((p.value / total) * 100).toFixed(1) + "%）"
+      },
       legend: { bottom: 0, icon: "circle", textStyle: { fontSize: 11 } },
       series: [{
         type: "pie",
@@ -123,19 +134,19 @@
         center: ["50%", "44%"],
         avoidLabelOverlap: true,
         itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: 6 },
-        label: { show: true, formatter: "{b}\n{c}%", fontSize: 11 },
-        data: donutData()
+        label: { show: true, formatter: "{b}\n{d}%", fontSize: 11 },
+        data
       }]
     }, true);
   }
 
-  /* 折线图：全国总量 + 选中省份趋势 */
+  /* 折线图：全国供气量趋势 + 选中省份 */
   function renderLine() {
     const series = [{
       name: "全国总量",
       type: "line",
       smooth: true,
-      data: YEARS.map(y => totalCarbon(rowsOf(y))),
+      data: YEARS.map(y => sum(rowsOf(y), "gas_volume")),
       lineStyle: { width: 3, color: "#1f4e79" },
       itemStyle: { color: "#1f4e79" },
       areaStyle: { opacity: 0.08 }
@@ -149,7 +160,7 @@
         yAxisIndex: 1,
         data: YEARS.map(y => {
           const r = SERIES.find(x => x.province === state.province && x.year === y);
-          return r ? r.carbon : null;
+          return r ? r.gas_volume : null;
         }),
         lineStyle: { width: 2, color: "#1b9e93", type: "dashed" },
         itemStyle: { color: "#1b9e93" }
@@ -159,20 +170,20 @@
     charts.line.setOption({
       tooltip: {
         trigger: "axis",
-        formatter: ps => ps.map(p => p.seriesName + "：" + fmtWan(p.value)).join("<br/>")
+        formatter: ps => ps.map(p => p.seriesName + "：" + fmtGas(p.value)).join("<br/>")
       },
       legend: { top: 0, textStyle: { fontSize: 12 } },
       grid: { left: 10, right: 60, top: 30, bottom: 30, containLabel: true },
       xAxis: { type: "category", data: YEARS.map(String), boundaryGap: false },
       yAxis: [
-        { type: "value", name: "万吨 CO₂", nameTextStyle: { color: "#5b6b7c" } },
-        { type: "value", name: "万吨 CO₂", nameTextStyle: { color: "#5b6b7c" }, splitLine: { show: false } }
+        { type: "value", name: "万m³", nameTextStyle: { color: "#5b6b7c" } },
+        { type: "value", name: "万m³", nameTextStyle: { color: "#5b6b7c" }, splitLine: { show: false } }
       ],
       series
     }, true);
   }
 
-  /* 散点图：建筑面积 vs 碳排放，按区域着色 */
+  /* 散点图：建成区面积 vs 天然气供气量，按区域着色 */
   function renderScatter() {
     const rows = rowsOf(state.year);
     charts.scatter.setOption({
@@ -180,22 +191,27 @@
         formatter: p => {
           const r = rows.find(x => x.province === p.data.name);
           if (!r) return p.data.name;
-          const intensity = (r.carbon / (r.area * 10000)).toFixed(3);
-          return r.province + "<br/>建筑面积：" + r.area.toFixed(1) + " 亿m²<br/>碳排放：" + fmtWan(r.carbon) +
-            "<br/>单位面积强度：" + intensity + " tCO₂/m²";
+          const perCapita = r.gas_pop > 0 ? (r.gas_volume / r.gas_pop).toFixed(0) : "-";
+          return r.province +
+            "<br/>天然气供气量：" + fmtGas(r.gas_volume) +
+            "<br/>建成区面积：" + Math.round(r.urban_area) + " km²" +
+            "<br/>用气人口：" + r.gas_pop.toFixed(0) + " 万人" +
+            "<br/>用气户数：" + fmtHh(r.gas_hh) +
+            "<br/>集中供热面积：" + (r.heating_area > 0 ? fmtArea(r.heating_area) : "无") +
+            "<br/>人均年供气量：" + perCapita + " m³/人";
         }
       },
       legend: { top: 0, textStyle: { fontSize: 11 } },
       grid: { left: 10, right: 30, top: 34, bottom: 36, containLabel: true },
-      xAxis: { type: "value", name: "建筑面积（亿m²）", nameTextStyle: { color: "#5b6b7c" }, scale: true },
-      yAxis: { type: "value", name: "碳排放（万吨CO₂）", nameTextStyle: { color: "#5b6b7c" }, scale: true },
+      xAxis: { type: "value", name: "建成区面积（km²）", nameTextStyle: { color: "#5b6b7c" }, scale: true },
+      yAxis: { type: "value", name: "供气量（万m³）", nameTextStyle: { color: "#5b6b7c" }, scale: true },
       series: [{
         type: "scatter",
-        symbolSize: d => 7 + d[1] / 1200,
+        symbolSize: d => 7 + d[1] / 300000,
         emphasis: { focus: "series" },
         data: rows.map(r => ({
           name: r.province,
-          value: [r.area, r.carbon],
+          value: [r.urban_area, r.gas_volume],
           itemStyle: { color: REGION_COLORS[r.region] }
         }))
       }]
@@ -204,46 +220,56 @@
 
   /* 顶部汇总 */
   function renderSummary() {
-    const total = totalCarbon(rowsOf(state.year));
-    let text = state.year + " 年 · 全国样本合计约 <b>" + (total / 10000).toFixed(2) + "</b> 亿吨 CO₂";
+    const nat = sum(rowsOf(state.year), "gas_volume");
+    let text = state.year + " 年 · 全国城市天然气供气总量约 <b>" + (nat / 10000).toFixed(2) + "</b> 亿m³";
     if (state.province !== "ALL") {
       const r = SERIES.find(x => x.province === state.province && x.year === state.year);
-      if (r) text += " · " + state.province + " 约 <b>" + fmtWan(r.carbon) + "</b>";
+      if (r) text += " · " + state.province + " 约 <b>" + (r.gas_volume / 10000).toFixed(2) + "</b> 亿m³";
     }
     summaryEl.innerHTML = text;
   }
 
-  /* 结论区：随筛选自动计算 */
+  /* 结论区：全部由真实数据自动计算 */
   function renderFindings() {
-    const rows = rowsOf(state.year);
-    const total = totalCarbon(rows);
-    const sorted = rows.slice().sort((a, b) => b.carbon - a.carbon);
-    const top3 = sorted.slice(0, 3);
-    const top3Share = (totalCarbon(top3) / total * 100).toFixed(1);
+    const cur = rowsOf(state.year);
+    const natNow = sum(cur, "gas_volume");
+    const natMin = sum(rowsOf(MIN_YEAR), "gas_volume");
+    const span = state.year - MIN_YEAR;
+    const growth = span > 0 ? ((Math.pow(natNow / natMin, 1 / span) - 1) * 100) : 0;
 
-    const north = ["华北", "东北", "西北"];
-    const south = ["华南", "西南"];
-    const weightedAvg = (regionArr, key) => {
-      const rs = rows.filter(r => regionArr.includes(r.region));
-      const w = totalCarbon(rs) || 1;
-      return rs.reduce((s, r) => s + r.shares[key] * r.carbon / w, 0).toFixed(1);
-    };
+    const hhNow = GAS_TYPES.map(t => ({ name: t.name, v: sum(cur, t.key) }));
+    const hhTotal = hhNow.reduce((s, x) => s + x.v, 0) || 1;
+    const hShare = hhNow.map(x => ({ name: x.name, pct: (x.v / hhTotal) * 100 }));
+    const coalNow = sum(cur, "coal_hh");
+    const coalMin = sum(rowsOf(MIN_YEAR), "coal_hh");
 
-    const intensity = rows
-      .map(r => ({ name: r.province, v: r.carbon / (r.area * 10000) }))
-      .sort((a, b) => a.v - b.v);
+    const heating = cur.slice().sort((a, b) => b.heating_area - a.heating_area);
+    const hTop = heating.slice(0, 3);
+    const hTotal = sum(cur, "heating_area") || 1;
+    const hTopShare = (sum(hTop, "heating_area") / hTotal) * 100;
+
+    const perCapita = cur
+      .filter(r => r.gas_pop > 0)
+      .map(r => ({ name: r.province, v: r.gas_volume / r.gas_pop }))
+      .sort((a, b) => b.v - a.v);
+
+    const gasShare = hShare.find(x => x.name === "天然气");
+    const lpgShare = hShare.find(x => x.name === "液化石油气");
+    const coalShare = hShare.find(x => x.name === "人工煤气");
 
     const items = [
-      "<b>" + state.year + " 年样本合计</b>：31 个省份建筑运行碳排放约 " + (total / 10000).toFixed(2) +
-        " 亿吨 CO₂（示例口径，仅用于演示分析流程）。",
-      "<b>头部集中</b>：" + top3.map(r => r.province).join("、") + " 三地合计占 " + top3Share +
-        "%，与经济总量分布基本一致。",
-      "<b>南北差异</b>：华北/东北/西北平均供暖占比约 " + weightedAvg(north, "heating") +
-        "%，华南/西南制冷 + 家电占比约 " + (+weightedAvg(south, "cooling") + +weightedAvg(south, "appliance")).toFixed(1) +
-        "%——双碳政策需要分区域施策，而不是一刀切。",
-      "<b>强度视角</b>：单位面积排放强度最低的是 " + intensity[0].name + "（" + intensity[0].v.toFixed(3) +
-        " tCO₂/m²），最高的是 " + intensity[intensity.length - 1].name + "（" +
-        intensity[intensity.length - 1].v.toFixed(3) + " tCO₂/m²）。"
+      "<b>总量增长</b>：全国城市天然气供气总量由 " + MIN_YEAR + " 年 " + fmtGas(natMin) + " 增至 " +
+        state.year + " 年 " + fmtGas(natNow) + "，年均增长约 <b>" + growth.toFixed(1) + "%</b>（分省口径加总）。",
+      "<b>燃气结构升级</b>：" + state.year + " 年天然气用气户数占 " + gasShare.pct.toFixed(1) +
+        "%，液化石油气 " + lpgShare.pct.toFixed(1) + "%，人工煤气仅 " + coalShare.pct.toFixed(1) +
+        "%；人工煤气户数由 " + MIN_YEAR + " 年 " + fmtHh(coalMin) + " 降至 " + state.year + " 年 " +
+        fmtHh(coalNow) + "，传统燃气加速退出。",
+      "<b>区域特征</b>：集中供热几乎全部集中在北方——" + state.year + " 年供热面积前三为 " +
+        hTop.map(r => r.province + "（" + fmtArea(r.heating_area) + "）").join("、") +
+        "，合计占全国 " + hTopShare.toFixed(1) + "%。",
+      "<b>强度视角</b>：含工商业口径的人均年供气量最高的是 " + perCapita[0].name + "（" +
+        perCapita[0].v.toFixed(0) + " m³/人），最低的是 " + perCapita[perCapita.length - 1].name + "（" +
+        perCapita[perCapita.length - 1].v.toFixed(0) + " m³/人）。"
     ];
     findingsList.innerHTML = items.map(t => "<li>" + t + "</li>").join("");
   }
@@ -257,23 +283,23 @@
     renderFindings();
 
     document.getElementById("barTitle").textContent =
-      "各省建筑运行碳排放（" + state.year + " 年" + (state.province !== "ALL" ? " · 已选中 " + state.province : "") + "）";
+      "各省城市天然气供气量（" + state.year + " 年" + (state.province !== "ALL" ? " · 已选中 " + state.province : "") + "）";
     document.getElementById("donutTitle").textContent =
-      state.province === "ALL" ? "全国终端用途构成（碳排放加权）" : state.province + " 终端用途构成";
+      (state.province === "ALL" ? "全国" : state.province) + "燃气用气户数构成（" + state.year + "）";
     document.getElementById("lineTitle").textContent =
-      state.province === "ALL" ? "全国排放趋势（2015–2020）" : state.province + " 与全国趋势对比";
+      state.province === "ALL" ? "全国城市天然气供气量趋势" : state.province + " 与全国供气量趋势对比";
     document.getElementById("scatterTitle").textContent =
-      "建筑面积 vs 碳排放（" + state.year + " 年 · 按区域着色）";
+      "建成区面积 vs 天然气供气量（" + state.year + " 年 · 按区域着色）";
   }
 
   yearSel.addEventListener("change", () => { state.year = +yearSel.value; render(); });
   provSel.addEventListener("change", () => { state.province = provSel.value; render(); });
   topNSel.addEventListener("change", () => { state.topN = +topNSel.value; render(); });
   resetBtn.addEventListener("click", () => {
-    state.year = 2020;
+    state.year = MAX_YEAR;
     state.province = "ALL";
     state.topN = 15;
-    yearSel.value = "2020";
+    yearSel.value = String(MAX_YEAR);
     provSel.value = "ALL";
     topNSel.value = "15";
     render();
